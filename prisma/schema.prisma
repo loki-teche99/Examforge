@@ -1,0 +1,912 @@
+// ExamForge - Prisma Schema
+// Production-ready database schema for a competitive exam preparation platform
+// 25+ models with proper relationships, indexes, and constraints
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  NUMERICAL
+  TRUE_FALSE
+  ASSERTION_REASON
+  MATCH_THE_FOLLOWING
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  VERY_HARD
+}
+
+enum QuestionStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+  TIMED_OUT
+}
+
+enum ReportReason {
+  INCORRECT_ANSWER
+  WRONG_EXPLANATION
+  TYPO
+  BROKEN_IMAGE
+  AMBIGUOUS_QUESTION
+  DUPLICATE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  REJECTED
+}
+
+enum NotificationType {
+  TEST_REMINDER
+  DAILY_CHALLENGE
+  NEW_MOCK_TEST
+  PERFORMANCE_TIP
+  ACHIEVEMENT_UNLOCKED
+  ANNOUNCEMENT
+  REPORT_RESOLVED
+}
+
+enum BookmarkType {
+  QUESTION
+  MOCK_TEST
+  TOPIC
+  STUDY_RESOURCE
+}
+
+enum LeaderboardPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  ALL_TIME
+}
+
+enum ContentLicense {
+  PUBLIC_DOMAIN
+  CREATIVE_COMMONS
+  ORIGINAL
+  FAIR_USE
+  LICENSED
+  USER_CONTRIBUTED
+}
+
+enum StudyResourceType {
+  CONCEPT
+  FORMULA
+  EXAMPLE
+  TIP
+  VIDEO_LINK
+  ARTICLE
+}
+
+// ============================================
+// USER & AUTH
+// ============================================
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  displayName   String
+  passwordHash  String
+  role          Role     @default(USER)
+  avatarUrl     String?
+  bio           String?
+
+  // Gamification
+  xp            Int      @default(0)
+  level         Int      @default(1)
+  currentStreak Int      @default(0)
+  longestStreak Int      @default(0)
+  lastActiveDate DateTime?
+
+  // Account status
+  isVerified    Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  verifyToken   String?
+  verifyTokenExpiry DateTime?
+  resetToken    String?
+  resetTokenExpiry DateTime?
+
+  // Preferences
+  notificationPrefs Json @default("{\"email\":true,\"push\":true,\"dailyChallenge\":true,\"newTests\":true,\"achievements\":true}")
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  sessions          Session[]
+  testAttempts      TestAttempt[]
+  testResponses     TestResponse[]
+  bookmarks         Bookmark[]
+  achievements      UserAchievement[]
+  notifications     Notification[]
+  questionReports   QuestionReport[]
+  leaderboardEntries LeaderboardEntry[]
+  auditLogs         AuditLog[]
+  dailyChallengeAttempts DailyChallengeAttempt[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@index([currentStreak])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+// ============================================
+// EXAM HIERARCHY
+// ============================================
+
+model ExamCategory {
+  id          String @id @default(cuid())
+  name        String @unique
+  slug        String @unique
+  description String?
+  icon        String?
+  order       Int    @default(0)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exams Exam[]
+
+  @@index([slug])
+  @@index([order])
+}
+
+model Exam {
+  id                String  @id @default(cuid())
+  name              String
+  slug              String  @unique
+  categoryId        String
+  description       String?
+  shortDescription  String?
+  conductingAuthority String?
+  logo              String?
+  eligibility       String?
+  officialWebsite   String?
+  syllabusUrl       String?
+  examPattern       String?
+
+  // SEO
+  seoTitle          String?
+  seoDescription    String?
+  seoKeywords       String?
+
+  isPublished       Boolean @default(false)
+  isFeatured        Boolean @default(false)
+  order             Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  category        ExamCategory @relation(fields: [categoryId], references: [id])
+  subjects        Subject[]
+  questions       Question[]
+  mockTests       MockTest[]
+  previousPapers  PreviousPaper[]
+  dailyChallenges DailyChallenge[]
+
+  @@index([slug])
+  @@index([categoryId])
+  @@index([isPublished])
+  @@index([isFeatured])
+}
+
+model Subject {
+  id          String  @id @default(cuid())
+  name        String
+  slug        String
+  examId      String
+  description String?
+  icon        String?
+  order       Int     @default(0)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  exam            Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  topics          Topic[]
+  questions       Question[]
+  mockTestSections MockTestSection[]
+
+  @@unique([examId, slug])
+  @@index([examId])
+  @@index([slug])
+}
+
+model Topic {
+  id             String  @id @default(cuid())
+  name           String
+  slug           String
+  subjectId      String
+  description    String?
+  conceptContent String? // Markdown content for study
+  icon           String?
+  order          Int     @default(0)
+  isActive       Boolean @default(true)
+
+  // SEO
+  seoTitle       String?
+  seoDescription String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  subject         Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subTopics       SubTopic[]
+  questions       Question[]
+  studyResources  StudyResource[]
+  bookmarks       Bookmark[]
+
+  @@unique([subjectId, slug])
+  @@index([subjectId])
+  @@index([slug])
+}
+
+model SubTopic {
+  id      String  @id @default(cuid())
+  name    String
+  slug    String
+  topicId String
+  order   Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  topic     Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([topicId, slug])
+  @@index([topicId])
+}
+
+// ============================================
+// QUESTION BANK
+// ============================================
+
+model Question {
+  id               String         @id @default(cuid())
+  text             String
+  type             QuestionType
+  difficulty       Difficulty     @default(MEDIUM)
+  marks            Float          @default(1)
+  negativeMarks    Float          @default(0)
+  explanation      String?
+  timeRecommendation Int?         // seconds
+
+  // Categorization
+  examId           String?
+  subjectId        String?
+  topicId          String?
+  subTopicId       String?
+
+  // Source
+  year             Int?
+  source           String?        // e.g., "GATE 2024 CSE"
+  sourceAttribution String?
+  contentLicense   ContentLicense @default(ORIGINAL)
+
+  // Media
+  imageUrl         String?
+  language         String         @default("en")
+
+  // Status
+  status           QuestionStatus @default(DRAFT)
+
+  // For numerical questions
+  numericalAnswer  Float?
+  numericalTolerance Float?       @default(0)
+
+  // For match-the-following
+  matchData        Json?          // { leftItems: [], rightItems: [], correctMapping: {} }
+
+  // For assertion-reason
+  assertionText    String?
+  reasonText       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  exam             Exam?          @relation(fields: [examId], references: [id])
+  subject          Subject?       @relation(fields: [subjectId], references: [id])
+  topic            Topic?         @relation(fields: [topicId], references: [id])
+  subTopic         SubTopic?      @relation(fields: [subTopicId], references: [id])
+  options          QuestionOption[]
+  tags             QuestionTagMap[]
+  mockTestQuestions MockTestQuestion[]
+  testResponses    TestResponse[]
+  reports          QuestionReport[]
+  bookmarks        Bookmark[]
+  dailyChallengeQuestions DailyChallengeQuestion[]
+
+  @@index([examId])
+  @@index([subjectId])
+  @@index([topicId])
+  @@index([subTopicId])
+  @@index([type])
+  @@index([difficulty])
+  @@index([status])
+  @@index([year])
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  questionId String
+  text       String
+  isCorrect  Boolean @default(false)
+  order      Int     @default(0)
+  imageUrl   String?
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+model QuestionTag {
+  id   String @id @default(cuid())
+  name String @unique
+  slug String @unique
+
+  createdAt DateTime @default(now())
+
+  questions QuestionTagMap[]
+
+  @@index([slug])
+}
+
+model QuestionTagMap {
+  id         String @id @default(cuid())
+  questionId String
+  tagId      String
+
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tag      QuestionTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, tagId])
+  @@index([questionId])
+  @@index([tagId])
+}
+
+// ============================================
+// MOCK TESTS
+// ============================================
+
+model MockTest {
+  id                 String  @id @default(cuid())
+  name               String
+  slug               String  @unique
+  examId             String
+  description        String?
+  instructions       String? // Markdown
+
+  // Configuration
+  duration           Int     // minutes
+  totalMarks         Float
+  totalQuestions     Int
+  passingMarks       Float?
+  defaultMarks       Float   @default(1)
+  defaultNegativeMarks Float @default(0)
+
+  // Controls
+  attemptLimit       Int?    // null = unlimited
+  cooldownMinutes    Int     @default(0)
+  randomizeQuestions Boolean @default(false)
+  randomizeOptions   Boolean @default(false)
+  showResult         Boolean @default(true)
+  showExplanation    Boolean @default(true)
+  showCorrectAnswer  Boolean @default(true)
+
+  // Access
+  isFree             Boolean @default(true)
+  isPublished        Boolean @default(false)
+  isFeatured         Boolean @default(false)
+  version            Int     @default(1)
+
+  // SEO
+  seoTitle           String?
+  seoDescription     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  exam     Exam              @relation(fields: [examId], references: [id])
+  sections MockTestSection[]
+  attempts TestAttempt[]
+
+  @@index([slug])
+  @@index([examId])
+  @@index([isPublished])
+  @@index([isFeatured])
+}
+
+model MockTestSection {
+  id            String @id @default(cuid())
+  testId        String
+  name          String
+  subjectId     String?
+  order         Int    @default(0)
+  questionsCount Int   @default(0)
+
+  test      MockTest           @relation(fields: [testId], references: [id], onDelete: Cascade)
+  subject   Subject?           @relation(fields: [subjectId], references: [id])
+  questions MockTestQuestion[]
+
+  @@index([testId])
+  @@index([subjectId])
+}
+
+model MockTestQuestion {
+  id            String @id @default(cuid())
+  sectionId     String
+  questionId    String
+  order         Int    @default(0)
+  marks         Float?  // Override default marks
+  negativeMarks Float?  // Override default negative marks
+
+  section  MockTestSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  question Question        @relation(fields: [questionId], references: [id])
+
+  @@unique([sectionId, questionId])
+  @@index([sectionId])
+  @@index([questionId])
+}
+
+// ============================================
+// TEST ATTEMPTS & RESPONSES
+// ============================================
+
+model TestAttempt {
+  id             String       @id @default(cuid())
+  userId         String
+  testId         String
+  status         AttemptStatus @default(IN_PROGRESS)
+
+  // Timing
+  startedAt      DateTime     @default(now())
+  submittedAt    DateTime?
+  autoSubmitted  Boolean      @default(false)
+  timeTaken      Int?         // seconds
+
+  // Scores (calculated server-side)
+  score          Float?
+  maxScore       Float?
+  percentage     Float?
+  accuracy       Float?
+  attempted      Int?
+  correct        Int?
+  incorrect      Int?
+  unanswered     Int?
+  rank           Int?
+  percentile     Float?
+
+  // Snapshot of test config at time of attempt
+  snapshotData   Json?        // { testName, duration, totalQuestions, questionOrder, ... }
+
+  // Subject-wise breakdown
+  subjectBreakdown Json?      // [{ subject, score, maxScore, correct, incorrect, ... }]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user      User           @relation(fields: [userId], references: [id])
+  test      MockTest       @relation(fields: [testId], references: [id])
+  responses TestResponse[]
+
+  @@index([userId])
+  @@index([testId])
+  @@index([userId, testId])
+  @@index([status])
+  @@index([submittedAt])
+}
+
+model TestResponse {
+  id               String  @id @default(cuid())
+  attemptId        String
+  questionId       String
+  userId           String
+
+  // Answer data
+  selectedOptionIds String[] // Array of option IDs for MCQ
+  numericalAnswer  Float?
+  textAnswer       String?
+
+  // Scoring (calculated server-side)
+  isCorrect        Boolean?
+  marksObtained    Float?
+
+  // State
+  markedForReview  Boolean @default(false)
+  visitedAt        DateTime?
+  answeredAt       DateTime?
+  timeSpent        Int     @default(0) // seconds
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  attempt  TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question   @relation(fields: [questionId], references: [id])
+  user     User       @relation(fields: [userId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@index([userId])
+}
+
+// ============================================
+// PREVIOUS PAPERS
+// ============================================
+
+model PreviousPaper {
+  id               String        @id @default(cuid())
+  examId           String
+  title            String
+  slug             String
+  year             Int
+  session          String?       // "Morning", "Afternoon", etc.
+  subjectSlug      String?
+  description      String?
+  sourceAttribution String?
+  contentLicense   ContentLicense @default(PUBLIC_DOMAIN)
+  pdfUrl           String?
+  isOnlinePractice Boolean       @default(false)
+  isPublished      Boolean       @default(false)
+
+  // SEO
+  seoTitle         String?
+  seoDescription   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam Exam @relation(fields: [examId], references: [id])
+
+  @@unique([examId, slug])
+  @@index([examId])
+  @@index([year])
+  @@index([isPublished])
+}
+
+// ============================================
+// DAILY CHALLENGE
+// ============================================
+
+model DailyChallenge {
+  id       String   @id @default(cuid())
+  date     DateTime @unique @db.Date
+  examId   String?
+  title    String?
+  isActive Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam      Exam?                    @relation(fields: [examId], references: [id])
+  questions DailyChallengeQuestion[]
+  attempts  DailyChallengeAttempt[]
+
+  @@index([date])
+  @@index([isActive])
+}
+
+model DailyChallengeQuestion {
+  id          String @id @default(cuid())
+  challengeId String
+  questionId  String
+  order       Int    @default(0)
+
+  challenge DailyChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  question  Question       @relation(fields: [questionId], references: [id])
+
+  @@unique([challengeId, questionId])
+  @@index([challengeId])
+}
+
+model DailyChallengeAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  challengeId String
+  score       Float?
+  maxScore    Float?
+  accuracy    Float?
+  correct     Int?
+  incorrect   Int?
+  unanswered  Int?
+  timeTaken   Int?     // seconds
+  responses   Json?    // [{ questionId, selectedOptionIds, isCorrect, timeSpent }]
+
+  completedAt DateTime @default(now())
+
+  user      User           @relation(fields: [userId], references: [id])
+  challenge DailyChallenge @relation(fields: [challengeId], references: [id])
+
+  @@unique([userId, challengeId])
+  @@index([userId])
+  @@index([challengeId])
+}
+
+// ============================================
+// LEADERBOARD
+// ============================================
+
+model LeaderboardEntry {
+  id                String           @id @default(cuid())
+  userId            String
+  period            LeaderboardPeriod
+  periodKey         String           // "2025-01-15", "2025-W03", "2025-01", "all"
+  score             Float            @default(0)
+  accuracy          Float            @default(0)
+  testsCompleted    Int              @default(0)
+  questionsAttempted Int             @default(0)
+  points            Int              @default(0)
+  rank              Int?
+
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, period, periodKey])
+  @@index([period, periodKey])
+  @@index([userId])
+  @@index([points])
+  @@index([rank])
+}
+
+// ============================================
+// GAMIFICATION
+// ============================================
+
+model Achievement {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  slug        String  @unique
+  description String
+  icon        String  @default("🏆")
+  xpReward    Int     @default(0)
+  criteria    Json    // { type: "questions_solved", threshold: 100 }
+  isActive    Boolean @default(true)
+  order       Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  users UserAchievement[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+// ============================================
+// BOOKMARKS
+// ============================================
+
+model Bookmark {
+  id         String       @id @default(cuid())
+  userId     String
+  type       BookmarkType
+  questionId String?
+  mockTestId String?
+  topicId    String?
+  resourceId String?
+
+  createdAt DateTime @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question?     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic    Topic?        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, type])
+}
+
+// ============================================
+// NOTIFICATIONS
+// ============================================
+
+model Notification {
+  id      String           @id @default(cuid())
+  userId  String
+  type    NotificationType
+  title   String
+  message String
+  link    String?
+  isRead  Boolean          @default(false)
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+// ============================================
+// QUESTION REPORTS
+// ============================================
+
+model QuestionReport {
+  id          String       @id @default(cuid())
+  userId      String
+  questionId  String
+  reason      ReportReason
+  description String?
+  status      ReportStatus @default(PENDING)
+  adminNotes  String?
+  resolvedBy  String?
+  resolvedAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id])
+  question Question @relation(fields: [questionId], references: [id])
+
+  @@index([status])
+  @@index([questionId])
+  @@index([userId])
+}
+
+// ============================================
+// STUDY RESOURCES
+// ============================================
+
+model StudyResource {
+  id          String            @id @default(cuid())
+  topicId     String
+  title       String
+  content     String            // Markdown
+  type        StudyResourceType @default(CONCEPT)
+  order       Int               @default(0)
+  isPublished Boolean           @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId])
+  @@index([type])
+}
+
+// ============================================
+// ADMIN: AUDIT LOGS
+// ============================================
+
+model AuditLog {
+  id         String @id @default(cuid())
+  userId     String?
+  action     String  // "question.created", "test.published", etc.
+  targetType String? // "Question", "MockTest", etc.
+  targetId   String?
+  details    Json?   // { before: {...}, after: {...} }
+  ipAddress  String?
+
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+// ============================================
+// SEO & REDIRECTS
+// ============================================
+
+model SeoOverride {
+  id          String  @id @default(cuid())
+  path        String  @unique
+  title       String?
+  description String?
+  canonical   String?
+  robots      String?  // "index,follow" / "noindex"
+  ogImage     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([path])
+}
+
+model Redirect {
+  id          String  @id @default(cuid())
+  fromPath    String  @unique
+  toPath      String
+  isPermanent Boolean @default(true)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fromPath])
+  @@index([isActive])
+}
+
+// ============================================
+// ANNOUNCEMENTS
+// ============================================
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String   // Markdown
+  isActive  Boolean  @default(true)
+  priority  Int      @default(0)
+  expiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([expiresAt])
+}

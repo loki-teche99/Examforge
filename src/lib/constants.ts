@@ -1,0 +1,114 @@
+export enum ROLES {
+  USER = 'USER',
+  MODERATOR = 'MODERATOR',
+  ADMIN = 'ADMIN',
+  SUPER_ADMIN = 'SUPER_ADMIN',
+}
+
+export enum QUESTION_TYPES {
+  SINGLE_CHOICE = 'SINGLE_CHOICE',
+  MULTIPLE_CHOICE = 'MULTIPLE_CHOICE',
+  NUMERICAL = 'NUMERICAL',
+  TRUE_FALSE = 'TRUE_FALSE',
+  ASSERTION_REASON = 'ASSERTION_REASON',
+  MATCH_THE_FOLLOWING = 'MATCH_THE_FOLLOWING',
+}
+
+export enum DIFFICULTY_LEVELS {
+  EASY = 'EASY',
+  MEDIUM = 'MEDIUM',
+  HARD = 'HARD',
+  VERY_HARD = 'VERY_HARD',
+}
+
+export enum ATTEMPT_STATUS {
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  ABANDONED = 'ABANDONED',
+  TIMED_OUT = 'TIMED_OUT',
+}
+
+export enum REPORT_REASONS {
+  INCORRECT_ANSWER = 'INCORRECT_ANSWER',
+  TYPO = 'TYPO',
+  OUT_OF_SYLLABUS = 'OUT_OF_SYLLABUS',
+  INAPPROPRIATE_CONTENT = 'INAPPROPRIATE_CONTENT',
+  OTHER = 'OTHER',
+}
+
+export enum NOTIFICATION_TYPES {
+  TEST_REMINDER = 'TEST_REMINDER',
+  DAILY_CHALLENGE = 'DAILY_CHALLENGE',
+  NEW_MOCK_TEST = 'NEW_MOCK_TEST',
+  PERFORMANCE_TIP = 'PERFORMANCE_TIP',
+  ACHIEVEMENT_UNLOCKED = 'ACHIEVEMENT_UNLOCKED',
+  ANNOUNCEMENT = 'ANNOUNCEMENT',
+  REPORT_RESOLVED = 'REPORT_RESOLVED',
+}
+
+export enum BOOKMARK_TYPES {
+  QUESTION = 'QUESTION',
+  MOCK_TEST = 'MOCK_TEST',
+  TOPIC = 'TOPIC',
+  STUDY_RESOURCE = 'STUDY_RESOURCE',
+}
+
+export enum LEADERBOARD_PERIODS {
+  DAILY = 'DAILY',
+  WEEKLY = 'WEEKLY',
+  MONTHLY = 'MONTHLY',
+  ALL_TIME = 'ALL_TIME',
+}
+
+export const APP_NAME = 'ExamForge';
+export const APP_TAGLINE = 'Practice. Improve. Rank.';
+
+export const PAGINATION = {
+  DEFAULT_PAGE_SIZE: 20,
+  MAX_PAGE_SIZE: 100,
+};
+
+export const PASSWORD_RULES = {
+  MIN_LENGTH: 8,
+};
+
+export const SESSION_CONFIG = {
+  EXPIRY_DAYS: 7,
+};
+
+export const RATE_LIMIT_CONFIG = {
+  AUTH: { maxRequests: 5, windowMs: 60 * 1000 },
+  SEARCH: { maxRequests: 30, windowMs: 60 * 1000 },
+  GENERAL: { maxRequests: 60, windowMs: 60 * 1000 },
+  TEST_SUBMIT: { maxRequests: 3, windowMs: 60 * 1000 },
+  UPLOAD: { maxRequests: 10, windowMs: 60 * 1000 },
+};
+
+export const SCORING_DEFAULTS = {
+  marksPerCorrect: 1,
+  negativeMarks: 0,
+  partialMarking: false,
+  MARKS_PER_CORRECT: 1,
+  NEGATIVE_MARKS: 0,
+  PARTIAL_MARKING: false,
+};
+
+export const XP_REWARDS = {
+  TEST_COMPLETE: 50,
+  CORRECT_ANSWER: 10,
+  DAILY_LOGIN: 20,
+  PERFECT_SCORE: 100,
+};
+
+export const LEVEL_THRESHOLDS = [
+  0,      // Level 1
+  100,    // Level 2
+  300,    // Level 3
+  600,    // Level 4
+  1000,   // Level 5
+  1500,   // Level 6
+  2100,   // Level 7
+  2800,   // Level 8
+  3600,   // Level 9
+  4500,   // Level 10
+];
